@@ -6,8 +6,8 @@ OWASP ZAP (DAST) の動作検証用に、OWASP Juice Shop と GitHub Actions を
 
 `.github/workflows/zap-test.yml` では、OWASP Juice Shop をバックグラウンド起動して、OWASP ZAP の公式 GitHub Action を使ってベースラインスキャンを実行します。
 
-- `zap-report.html`、`zap-report.json`、`zap-report.md` を artifact として保存します。
-- GitHub Actions の Job Summary には、生成した `zap-report.md` の内容をそのまま表示します。
+- `report_html.html`、`report_json.json`、`report_md.md` を artifact として保存します。
+- GitHub Actions の Job Summary には、生成した `report_md.md` の内容をそのまま表示します。
 - GitHub Issue の自動起票・更新は行いません。
 
 ## ローカルでの手動検証

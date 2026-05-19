@@ -1,0 +1,83 @@
+# ワークフローの表示名です。GitHub Actions の一覧画面にこの名前で表示されます。
+name: ZAP Baseline Test
+
+# このワークフローを起動するトリガー定義です。
+on:
+  # 任意のブランチへの push を契機に自動実行します。
+  push:
+  # Actions 画面から手動実行できるようにします。
+  workflow_dispatch:
+
+# ワークフロー全体に付与する GITHUB_TOKEN 権限です。
+# Issue 起票は使わないため、最小限の read 権限だけに絞っています。
+permissions:
+  # リポジトリ内容の参照を許可します。checkout や Action 内部の参照で利用されます。
+  contents: read
+
+# 実行するジョブ定義です。
+jobs:
+  # ZAP のベースラインスキャンを行う単一ジョブです。
+  zap-baseline:
+    # Docker が使える GitHub ホステッドランナー上で実行します。
+    runs-on: ubuntu-latest
+
+    # ジョブの処理手順です。上から順に実行されます。
+    steps:
+      # ワークフロー実行時点のリポジトリ内容をランナーへ取得します。
+      - name: Checkout repository
+        # 公式 checkout Action。必要に応じてリポジトリ内ファイルを後続ステップで参照できます。
+        uses: actions/checkout@v5
+
+      # スキャン対象の脆弱アプリとして OWASP Juice Shop をバックグラウンド起動します。
+      - name: Start OWASP Juice Shop
+        # --name: 後続でログ確認や停止をしやすくするための固定名
+        run: docker run -d --name juice-shop -p 3000:3000 bkimminich/juice-shop:latest
+
+      # アプリ起動直後に ZAP を実行すると失敗しやすいため、HTTP 応答が返るまで待機します。
+      - name: Wait for Juice Shop to be ready
+        run: |
+          # 最大 24 回、5 秒間隔で疎通確認します。
+          for i in {1..24}; do
+            # localhost:3000 が 2xx/3xx を返したらアプリ起動完了とみなします。
+            if curl --silent --fail http://localhost:3000/ > /dev/null; then
+              echo "Juice Shop is ready."
+              exit 0
+            fi
+            sleep 5
+          done
+
+          # 規定時間内に起動しなかった場合はコンテナログを出して原因調査しやすくします。
+          echo "Juice Shop did not become ready in time."
+          docker logs juice-shop
+          exit 1
+
+      # OWASP ZAP の公式 GitHub Action を使ってベースラインスキャンを実行します。
+      - name: Run ZAP Baseline Scan
+        # 2025-10-24 時点の最新リリース v0.15.0 を利用しています。
+        uses: zaproxy/action-baseline@v0.15.0
+        with:
+          # スキャン対象 URL。ZAP Action は host network で動くため localhost をそのまま指定できます。
+          target: "http://localhost:3000"
+          # 利用する ZAP Docker イメージ。stable を使うことで挙動を安定させます。
+          docker_name: "ghcr.io/zaproxy/zaproxy:stable"
+          # -a は alpha ルールも有効化するオプションで、検出確認をしやすくします。
+          cmd_options: "-a"
+          # GitHub Issue の自動起票・更新は行いません。
+          allow_issue_writing: false
+          # 脆弱性が見つかっても、検証用サンプルではワークフロー自体は失敗させません。
+          fail_action: false
+          # スキャン結果レポートを保存する artifact 名です。
+          artifact_name: "zap-baseline-report"
+
+      # 途中失敗した場合だけ Juice Shop のログを出力し、原因切り分けをしやすくします。
+      - name: Show Juice Shop logs on failure
+        # failure() は、それ以前のどこかのステップが失敗したときだけ真になります。
+        if: failure()
+        run: docker logs juice-shop
+
+      # 成否にかかわらず最後にコンテナを掃除して、ランナー上の後始末を行います。
+      - name: Stop Juice Shop
+        # always() は前段の成功・失敗に関係なく必ず実行します。
+        if: always()
+        # rm -f で停止と削除をまとめて行います。
+        run: docker rm -f juice-shop

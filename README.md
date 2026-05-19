@@ -1,6 +1,10 @@
 # owasp-zap-sandbox
 
-OWASP ZAP (DAST) の動作検証用に、OWASP Juice Shop を使うサンプルです。
+OWASP ZAP (DAST) の動作検証用に、OWASP Juice Shop と GitHub Actions を組み合わせたサンプルです。
+
+## GitHub Actions での自動 ZAP スキャン
+
+`.github/workflows/zap-test.yml` では、OWASP Juice Shop をバックグラウンド起動して、OWASP ZAP の公式 GitHub Action を使ってベースラインスキャンを実行します。
 
 ## ローカルでの手動検証
 

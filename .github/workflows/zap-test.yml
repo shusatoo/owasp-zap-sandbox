@@ -53,21 +53,44 @@ jobs:
 
       # OWASP ZAP の公式 GitHub Action を使ってベースラインスキャンを実行します。
       - name: Run ZAP Baseline Scan
-        # 2025-10-24 時点の最新リリース v0.15.0 を利用しています。
+        # 挙動を安定させるため、利用する Action バージョンを v0.15.0 に固定しています。
         uses: zaproxy/action-baseline@v0.15.0
         with:
           # スキャン対象 URL。ZAP Action は host network で動くため localhost をそのまま指定できます。
           target: "http://localhost:3000"
           # 利用する ZAP Docker イメージ。stable を使うことで挙動を安定させます。
           docker_name: "ghcr.io/zaproxy/zaproxy:stable"
-          # -a は alpha ルールも有効化するオプションで、検出確認をしやすくします。
-          cmd_options: "-a"
+          # -a は alpha ルールを有効化し、HTML/JSON/Markdown の各形式でレポートを出力します。
+          cmd_options: "-a -r zap-report.html -J zap-report.json -w zap-report.md"
           # GitHub Issue の自動起票・更新は行いません。
           allow_issue_writing: false
           # 脆弱性が見つかっても、検証用サンプルではワークフロー自体は失敗させません。
           fail_action: false
           # スキャン結果レポートを保存する artifact 名です。
           artifact_name: "zap-baseline-report"
+
+      # GitHub Actions の Job Summary に、ZAP が出力した Markdown レポートをそのまま表示します。
+      - name: Publish ZAP Summary
+        # ZAP ステップが途中失敗しても、生成済みレポートがあれば Summary だけは出せるようにします。
+        if: always()
+        run: |
+          REPORT_MD="zap-report.md"
+
+          {
+            echo "## ZAP Report"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ ! -f "$REPORT_MD" ]; then
+            {
+              echo "ZAP の Markdown レポートが見つからないため、Job Summary は生成できませんでした。"
+              echo
+              echo "ワークフローログと artifact を確認してください。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          cat "$REPORT_MD" >> "$GITHUB_STEP_SUMMARY"
 
       # 途中失敗した場合だけ Juice Shop のログを出力し、原因切り分けをしやすくします。
       - name: Show Juice Shop logs on failure

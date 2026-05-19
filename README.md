@@ -8,6 +8,7 @@ OWASP ZAP (DAST) の動作検証用に、OWASP Juice Shop と GitHub Actions を
 
 - `report_html.html`、`report_json.json`、`report_md.md` を artifact として保存します。
 - GitHub Actions の Job Summary には、生成した `report_md.md` の内容をそのまま表示します。
+- ZAP の locale 設定を `ja_JP` にしているため、レポートやアラート詳細は日本語で出力されます。
 - GitHub Issue の自動起票・更新は行いません。
 
 ## ローカルでの手動検証

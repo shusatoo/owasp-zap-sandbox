@@ -1,0 +1,8 @@
+services:
+  juice-shop:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: juice-shop-local
+    ports:
+      - "3000:3000"
